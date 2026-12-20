@@ -1,0 +1,55 @@
+dataset: funet
+exclude_test_frame: "012801"
+data: ../datasets/Funet/extracted
+counts:
+  Train: 2920
+  Valid: 680
+  Test: 800
+size: 224
+seed: 42
+workers: 6
+sha256: e06a86662771a83f3950c37a928adbc76bb84b9e8148c5fde138ddcaec84edc8
+model:
+  checkpoint: ../vjepa2-SpineEndo/spineendo_ssl/runs/2026-12-21/SM-F01_vitl16_1fps_8seg/045426/checkpoints/best_encoder.pt
+  module_name: evals.segmentation_frozen.modelcustom.vit_encoder_segmentation
+  pretrain_kwargs:
+    encoder:
+      checkpoint_key: encoder
+      model_name: vit_large_rope
+      num_frames: 2
+      patch_size: 16
+  wrapper_kwargs:
+    img_as_video_nframes: 2
+    out_layers:
+    - 23
+head:
+  decoder_channels:
+  - 64
+  - 32
+  dim_feedforward: 128
+  dropout: 0.0
+  hidden_dim: 64
+  mask_dim: 64
+  nheads: 4
+  num_decoder_layers: 2
+  num_feature_levels: 1
+  num_queries: 1
+  patch_size: 16
+  return_aux: true
+  target_size: 224
+  type: maskformer
+  upsample_mode: bilinear
+loss:
+  aux_weight: 0.25
+  bce_weight: 1.0
+  dice_weight: 1.0
+  structure_weight: 0.5
+threshold: 0.5
+optimization:
+  batch_size: 16
+  final_lr: 0.0005
+  final_weight_decay: 0.005
+  lr: 0.001
+  num_epochs: 20
+  warmup: 0.0
+  weight_decay: 0.01
