@@ -30,6 +30,12 @@ def load_encoder(cfg):
     encoder = init_module(m["module_name"], "cuda", cfg["size"], path,
                           m["pretrain_kwargs"], m["wrapper_kwargs"])
     expected = torch.load(path, map_location="cpu", weights_only=True)["encoder"]
+    # Match vit_encoder_segmentation's distributed/backbone name normalization.
+    normalized = {k.replace("module.", "").replace("backbone.", ""): v
+                  for k, v in expected.items()}
+    if len(normalized) != len(expected):
+        raise ValueError("Checkpoint key collision")
+    expected = normalized
     actual = encoder.state_dict()
     if actual.keys() != expected.keys() or any(
         not torch.equal(t.cpu(), expected[k]) for k, t in actual.items()
