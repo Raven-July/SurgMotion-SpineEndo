@@ -6,7 +6,7 @@ counts:
   Test: 60
 size: 224
 seed: 42
-workers: 6
+workers: 0
 sha256: 5775051594a4496db6463a6170a76ed4df28d565f1d066d900820224571a110e
 model:
   checkpoint: ../Pretrained/SurgMotion/ViT-L/SurgMotion-vitl.pt
