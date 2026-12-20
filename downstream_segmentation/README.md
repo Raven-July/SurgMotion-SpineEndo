@@ -95,3 +95,5 @@ GPU=1 CONFIG=downstream_segmentation/datasets/peld/sm_f01_e18.yaml bash downstre
 train_instances.py 复用 train.load_encoder 冻结 ViT-L。实例头继承 MaskFormerSegmentationHead，保留 10 个查询，分别输出四类加空类别的 logits 和独立掩膜。每个标注多边形单独栅格化。匈牙利匹配采用类别概率、BCE 和软 Dice，分类含未匹配查询，掩膜损失仅在匹配对计算。验证逐轮按 224 网格的四类宏平均实例 AP50–95 选模，同分取早。训练集与验证集的语义 Dice、IoU 为分类型跨帧汇总像素后等权平均，非空类别胜出的查询按类别合并，掩膜概率严格大于 0.5；语义 MAE 取对应查询最大掩膜概率。测试只在选模后评估。
 
 AP 每个非空查询取最高前景类别，以类别概率乘掩膜内平均概率排序，同图同类一对一贪心匹配，0.50–0.95 共 10 个 IoU 阈值与 101 点插值。未按置信度截断，未应用 NMS。该评估口径与原图尺度 YOLO 指标不能直接横比。results/instances.npz 按测试 ID 保存独立查询掩膜、类别概率、分数、四类语义并集以及逐实例 GT，填充的标签为 -1。
+
+在仓库根目录指定两次运行的目录，执行 PYTHONPATH=. python downstream_segmentation/compare_peld.py "$F01" "$F02" 即可核对初始头、配置和数据划分，重算 AP 与语义 Dice，并将 paired.csv、comparison.png、examples.png 写入第二次运行的 results。对照图按真值选择重复类别及固定间隔样例，轮廓编号为类别 ID 与本图实例序号，两模型之间不共享序号。当前 1280×720 整幅缩放为 224×224，未做等比例填充。
