@@ -1,3 +1,5 @@
+dataset: funet
+exclude_test_frame: "012801"
 data: ../datasets/Funet/extracted
 counts:
   Train: 2920

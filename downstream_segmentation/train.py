@@ -1,4 +1,4 @@
-"""Single-GPU frozen SurgMotion probing on the official Funet split."""
+"""Single-GPU frozen SurgMotion probing for binary segmentation."""
 import csv
 import hashlib
 import json
@@ -12,7 +12,7 @@ import torch
 import yaml
 from torch.utils.data import DataLoader
 
-from data import Funet
+from downstream_segmentation.datasets import build
 from evals.image_classification_frozen.models import init_module
 from evals.segmentation_frozen.eval import CosineWDSchedule, WarmupCosineLRSchedule
 from evals.segmentation_frozen.losses import BinarySegmentationLoss
@@ -50,7 +50,7 @@ def load_encoder(cfg):
 @torch.no_grad()
 def encode(cfg, encoder, split, out):
     # Deterministic transforms + frozen eval-mode ViT allow exact FP32 reuse.
-    ds = Funet(cfg["data"], split, cfg["size"])
+    ds = build(cfg, split)
     if len(ds) != cfg["counts"][split]:
         raise ValueError(f"Unexpected split size: {split} {len(ds)}")
     loader = DataLoader(ds, batch_size=cfg["optimization"]["batch_size"],
@@ -90,6 +90,8 @@ def epoch(head, cache, criterion, batch, threshold, training=None, details=None)
         metrics = compute_binary_segmentation_metrics(logits, target, threshold=threshold)
         metrics["loss"] = loss.detach()
         for k, v in metrics.items():
+            if k not in ("dice", "mae", "loss"):
+                continue
             totals[k] += v.item() * len(indices)
         if details is not None:
             for j, idx in enumerate(indices.tolist()):
@@ -97,7 +99,7 @@ def epoch(head, cache, criterion, batch, threshold, training=None, details=None)
                 scores = compute_binary_segmentation_metrics(
                     logits[j:j+1], sample, threshold=threshold)
                 details.append(dict(frame=ids[idx], positive=int(sample.any()),
-                                    **{k: v.item() for k, v in scores.items()}))
+                                    **{k: scores[k].item() for k in ("dice", "mae")}))
     return {k: v / len(ids) for k, v in totals.items()}
 
 
@@ -133,14 +135,15 @@ def main(out):
         tr = epoch(head, train, *args, training=(opt, lr, wd))
         val = epoch(head, valid, *args)
         row = dict(epoch=n, lr=opt.param_groups[0]["lr"], train_loss=tr["loss"],
+                   train_mae=tr["mae"], train_dice=tr["dice"],
                    **{"val_" + k: v for k, v in val.items()})
         history.append(row)
         print(json.dumps(row))
         save_csv(logs / "epochs.csv", history)
         state = dict(epoch=n, head=head.state_dict(), opt=opt.state_dict(), val=val)
         torch.save(state, ckpt / "latest.pt")
-        if val["iou"] > best:
-            best = val["iou"]
+        if val["dice"] > best:
+            best = val["dice"]
             torch.save(state, ckpt / "best.pt")
     # Only access test images after the validation winner has been locked.
     chosen = torch.load(ckpt / "best.pt", map_location="cuda", weights_only=True)
@@ -153,15 +156,20 @@ def main(out):
     report = dict(best_epoch=chosen["epoch"], validation=chosen["val"], test=scores,
                   count=len(rows))
     # Sensitivity to the single known validation/test duplicate, without re-selection.
-    for group, subset in [("positive", [r for r in rows if r["positive"]]),
-                          ("without_012801", [r for r in rows if r["frame"] != "012801"])]:
+    groups = {"positive": [r for r in rows if r["positive"]]}
+    excluded = cfg.get("exclude_test_frame")
+    if excluded:
+        groups["without_" + excluded] = [r for r in rows if r["frame"] != excluded]
+    for group, subset in groups.items():
+        if not subset:
+            continue
         report[group] = dict(count=len(subset), **{
-            k: sum(r[k] for r in subset) / len(subset) for k in ("dice", "iou", "mae")})
+            k: sum(r[k] for r in subset) / len(subset) for k in ("dice", "mae")})
     empty = [r for r in rows if not r["positive"]]
-    report["empty"] = dict(count=len(empty), false_positive_frames=sum(r["iou"] == 0 for r in empty))
+    report["empty"] = dict(count=len(empty), false_positive_frames=sum(r["dice"] == 0 for r in empty))
     (results / "test.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report))
-    from plot import plot
+    from downstream_segmentation.plot import plot
     plot(out)
     print("FINISHED")
 

@@ -7,8 +7,8 @@ import numpy as np
 import torch
 from PIL import Image
 
-from data import Funet
-from train import BinarySegmentationLoss, epoch
+from downstream_segmentation.datasets.funet.data import Funet
+from downstream_segmentation.train import BinarySegmentationLoss, epoch
 
 
 class PipelineTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class PipelineTests(unittest.TestCase):
         metrics = epoch(Head(), (predictions, masks, ["a", "b", "c"]),
                         BinarySegmentationLoss(), 2, .5, details=records)
         self.assertAlmostEqual(metrics["dice"], 2 / 3)
-        self.assertAlmostEqual(metrics["iou"], 2 / 3)
+        self.assertEqual(set(metrics), {"dice", "mae", "loss"})
         self.assertEqual([r["positive"] for r in records], [0, 0, 1])
 
 
