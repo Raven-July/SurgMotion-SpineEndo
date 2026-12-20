@@ -80,3 +80,18 @@ CONFIG=downstream_segmentation/datasets/funet/vitl_sm_f01_e18.yaml GPU=1 \
 ~~~
 
 回放采用与训练评估相同的整集特征缓存与分批索引，避免直接前向和缓存路径在阈值附近产生掩码差异。原运行的 Test.txt 不会被覆盖。
+
+## PELD 多实例对照
+
+在本仓库根目录先确认 GPU 空闲。使用同一个 surgmotion 环境，需要 scipy、OpenCV。两个脚本参数示例如下，重复调用会新建运行。
+
+~~~bash
+GPU=0 CONFIG=downstream_segmentation/datasets/peld/official.yaml bash downstream_segmentation/train.sh PELD-F01_vitl_instance_maskformer
+GPU=1 CONFIG=downstream_segmentation/datasets/peld/sm_f01_e18.yaml bash downstream_segmentation/train.sh PELD-F02_vitl_instance_maskformer
+~~~
+
+直接读取 ../datasets/PELD 原图与多边形，ID 0–3 沿用数据目录 classes.txt 推断名称，尚无发布方映射表。split.csv 只保留现有 PELD 分组清单的编号、集合与组号。按相邻编号或中心区域高相关性分组，排除 0769、0770、0921、0922 四个标注冲突的重复项，剩余 486/60/60。非官方患者划分，不能据此认定病例独立。
+
+train_instances.py 复用 train.load_encoder 冻结 ViT-L。实例头继承 MaskFormerSegmentationHead，保留 10 个查询，分别输出四类加空类别的 logits 和独立掩膜。每个标注多边形单独栅格化。匈牙利匹配采用类别概率、BCE 和软 Dice，分类含未匹配查询，掩膜损失仅在匹配对计算。验证逐轮按 224 网格的四类宏平均实例 AP50–95 选模，同分取早。训练集与验证集的语义 Dice、IoU 为分类型跨帧汇总像素后等权平均，非空类别胜出的查询按类别合并，掩膜概率严格大于 0.5；语义 MAE 取对应查询最大掩膜概率。测试只在选模后评估。
+
+AP 每个非空查询取最高前景类别，以类别概率乘掩膜内平均概率排序，同图同类一对一贪心匹配，0.50–0.95 共 10 个 IoU 阈值与 101 点插值。未按置信度截断，未应用 NMS。该评估口径与原图尺度 YOLO 指标不能直接横比。results/instances.npz 按测试 ID 保存独立查询掩膜、类别概率、分数、四类语义并集以及逐实例 GT，填充的标签为 -1。

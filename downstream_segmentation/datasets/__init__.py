@@ -1,7 +1,8 @@
 """Register dataset adapters here. F01 predates the dataset configuration key."""
 from .funet.data import Funet
+from .peld.data import Peld
 
-ADAPTERS = {"funet": Funet}
+ADAPTERS = {"funet": Funet, "peld": Peld}
 
 
 def build(cfg, split):

@@ -1,0 +1,62 @@
+dataset: peld
+data: ../datasets/PELD
+counts:
+  Train: 486
+  Valid: 60
+  Test: 60
+size: 224
+seed: 42
+workers: 6
+sha256: 5775051594a4496db6463a6170a76ed4df28d565f1d066d900820224571a110e
+model:
+  checkpoint: ../Pretrained/SurgMotion/ViT-L/SurgMotion-vitl.pt
+  module_name: evals.segmentation_frozen.modelcustom.vit_encoder_segmentation
+  pretrain_kwargs:
+    encoder:
+      checkpoint_key: encoder
+      model_name: vit_large_rope
+      num_frames: 2
+      patch_size: 16
+  wrapper_kwargs:
+    img_as_video_nframes: 2
+    out_layers:
+    - 23
+head:
+  decoder_channels:
+  - 64
+  - 32
+  dim_feedforward: 128
+  dropout: 0.0
+  hidden_dim: 64
+  mask_dim: 64
+  nheads: 4
+  num_decoder_layers: 2
+  num_feature_levels: 1
+  num_queries: 10
+  patch_size: 16
+  return_aux: true
+  target_size: 224
+  type: instance_maskformer
+  upsample_mode: bilinear
+loss:
+  class_weight: 2.0
+  bce_weight: 5.0
+  dice_weight: 5.0
+  no_object_weight: 0.15
+  aux_weight: 0.25
+threshold: 0.5
+optimization:
+  batch_size: 16
+  final_lr: 0.0005
+  final_weight_decay: 0.005
+  lr: 0.001
+  num_epochs: 20
+  warmup: 0.0
+  weight_decay: 0.01
+classes:
+- adipose
+- bone
+- ligamentum_flavum
+- nerve
+split_sha256: dd31071f7537d3a8ff0241052061df8ee2252bf1e4c6ce3b953f894b74462e0b
+manifest_sha256: 5a34afbc8c01cdf7a6b8d8ede8a817ef6e80ef6e2c143a159172623d522a736c

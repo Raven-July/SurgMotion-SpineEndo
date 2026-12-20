@@ -13,9 +13,9 @@ def plot(out, metrics=("loss", "dice", "mae")):
     with (out / "train_logs/epochs.csv").open() as stream:
         rows = list(csv.DictReader(stream))
     epochs = [int(r["epoch"]) for r in rows]
-    selection = "val_iou" if "val_iou" in rows[0] else "val_dice"
+    selection = "val_map" if "val_map" in rows[0] else "val_iou" if "val_iou" in rows[0] else "val_dice"
     best = max(rows, key=lambda r: float(r[selection]))
-    names = {"loss": "Composite loss", "dice": "Dice", "mae": "Mean absolute error"}
+    names = {"map": "Instance mask AP50-95", "loss": "Composite loss", "dice": "Dice", "mae": "Mean absolute error"}
     for metric in metrics:
         fig, ax = plt.subplots(figsize=(9, 4.6), layout="constrained")
         for split, label, color in [("train", "Train", "#176498"),

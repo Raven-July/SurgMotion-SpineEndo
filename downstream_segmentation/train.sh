@@ -18,4 +18,6 @@ echo "$out"
 git rev-parse HEAD > "$out/commit.txt"
 git status --short > "$out/git_status.txt"
 cp "${CONFIG:-downstream_segmentation/datasets/funet/vitl.yaml}" "$out/config.yaml"
-python -u downstream_segmentation/train.py "$out" 2>&1 | tee "$out/train_logs/console.log"
+entry=train.py
+if grep -q "^dataset: peld$" "$out/config.yaml"; then entry=train_instances.py; fi
+python -u "downstream_segmentation/$entry" "$out" 2>&1 | tee "$out/train_logs/console.log"
