@@ -22,9 +22,11 @@ def plot(out):
                label="Best validation IoU: epoch " + best["epoch"])
     ax.set(xlabel="Epoch", ylabel="Composite loss", title="Funet   /   Frozen SurgMotion ViT-L + MaskFormer")
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    if len(epochs) <= 24:
+        ax.set_xticks(epochs)
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", alpha=.2)
-    ax.legend(frameon=False)
+    ax.legend(frameon=True, framealpha=1, edgecolor="none")
     fig.savefig(out / "results/loss.png", dpi=180)
     plt.close(fig)
 

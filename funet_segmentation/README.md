@@ -39,3 +39,12 @@ GPU=1 bash funet_segmentation/train.sh FUNET-F01_vitl_frozen_maskformer
 - train_logs/console.log 与 epochs.csv 记录运行日志、训练损失、验证损失和验证指标。
 - results/loss.png 为两条损失曲线。可在环境中执行 python funet_segmentation/plot.py 运行目录 重新绘制。
 - results/test.json 与 test_frames.csv 分别保存汇总和逐帧测试结果。不得用这些结果调整当前实验的选模标准。
+
+## 质量检查
+
+在仓库根目录激活 surgmotion 环境。用实际运行目录替换下方路径。检查点复核会检查每轮记录、样本数、最优轮次、优化器累计步数，并从逐图结果重算测试指标。
+
+```bash
+PYTHONPATH=. python funet_segmentation/test_funet.py
+python funet_segmentation/verify_run.py funet_segmentation/runs/2026-12-21/FUNET-F01_vitl_frozen_maskformer_031539
+```
