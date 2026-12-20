@@ -3,14 +3,13 @@ import csv
 import json
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import torch
 import yaml
-from torch.utils.data import DataLoader
 
-from downstream_segmentation.datasets import build
-from downstream_segmentation.train import load_encoder, MaskFormerSegmentationHead
+from downstream_segmentation.train import encode, load_encoder, MaskFormerSegmentationHead
 
 
 @torch.no_grad()
@@ -20,8 +19,8 @@ def replay(out):
     report = json.loads((res / "test.json").read_text())
     with (res / "test_frames.csv").open() as stream:
         original = list(csv.DictReader(stream))
-    ds = build(cfg, "Test")
-    assert len(ds) == report["count"] == len(original)
+    assert report["count"] == len(original)
+    torch.manual_seed(cfg["seed"])
     encoder = load_encoder(cfg)
     state = torch.load(out / "checkpoints/best.pt", map_location="cpu", weights_only=True)
     assert state["epoch"] == report["best_epoch"]
@@ -31,15 +30,18 @@ def replay(out):
     head = MaskFormerSegmentationHead(embed_dim=encoder.embed_dim, **kw)
     head.load_state_dict(state["head"], strict=True)
     head.cuda().eval()
-    masks, ids = [], []
-    for images, target, names in DataLoader(ds, batch_size=cfg["optimization"]["batch_size"],
-                                            num_workers=cfg["workers"]):
-        pred = head(encoder(images.cuda()))["logits"].sigmoid() > cfg["threshold"]
-        masks.append(torch.cat([target.bool(), pred.cpu()], 1))
-        ids.extend(names)
+    # Match train.epoch: cache the frozen features first and gather batches by index.
+    # Streaming encoder outputs straight into the head can flip pixels at threshold.
+    # encode writes Test.txt, so direct that side effect away from the original split.
+    with TemporaryDirectory(dir=out / "train_logs") as tmp:
+        features, target, ids = encode(cfg, encoder, "Test", Path(tmp))
     assert ids == [r["frame"] for r in original]
-    pair = torch.cat(masks).numpy()
-    gt, pred = pair[:, 0], pair[:, 1]
+    masks = []
+    for indices in torch.arange(len(ids)).split(cfg["optimization"]["batch_size"]):
+        logits = head([features[indices]])["logits"]
+        masks.append((logits.sigmoid() > cfg["threshold"]).cpu())
+    gt = target[:, 0].bool().cpu().numpy()
+    pred = torch.cat(masks)[:, 0].numpy()
     tp = (gt & pred).sum((1, 2))
     union = (gt | pred).sum((1, 2))
     iou = np.where(union == 0, 1., tp / np.maximum(union, 1))

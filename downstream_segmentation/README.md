@@ -69,3 +69,14 @@ python downstream_segmentation/plot.py "$run" dice mae
 ```
 
 predict_masks.py 重载最佳检查点，核对逐帧重叠指标并保存 results/replay_masks.npz。visualize.py 生成 results/visualizations/ 下的四栏图，颜色分别表示重叠（绿）、漏检（蓝）、误报（橙红）。GT 与预测在评测网格上叠加，像素数按该网格统计。MAE 从原始逐帧结果读取。高分组要求有前景，低分组包含完全漏检和低重叠，空标注组优先选择误报面积大的帧。抽样尽量拉开数字编号，不能据此认定不同病例。选例用于定性分析，不代表平均水平。
+
+## FUNET-F02 冻结编码器对照
+
+保留 vitl.yaml 作为 F01 默认配置。F02 只替换编码器文件和校验值，使用相邻 vjepa2-SpineEndo 仓库的 SM-F01 第 18 轮 best_encoder.pt。加载头部检查点时读取该次运行的 config.yaml，切勿为 F02 搭配 F01 编码器。以下命令会重新训练，请先确认没有同名作业。
+
+~~~bash
+CONFIG=downstream_segmentation/datasets/funet/vitl_sm_f01_e18.yaml GPU=1 \
+  bash downstream_segmentation/train.sh FUNET-F02_sm_f01_e18_vitl_frozen_maskformer
+~~~
+
+回放采用与训练评估相同的整集特征缓存与分批索引，避免直接前向和缓存路径在阈值附近产生掩码差异。原运行的 Test.txt 不会被覆盖。
