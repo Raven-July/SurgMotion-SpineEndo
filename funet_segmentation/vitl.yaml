@@ -1,0 +1,53 @@
+data: ../datasets/Funet/extracted
+counts:
+  Train: 2920
+  Valid: 680
+  Test: 800
+size: 224
+seed: 42
+workers: 6
+sha256: 5775051594a4496db6463a6170a76ed4df28d565f1d066d900820224571a110e
+model:
+  checkpoint: ../Pretrained/SurgMotion/ViT-L/SurgMotion-vitl.pt
+  module_name: evals.segmentation_frozen.modelcustom.vit_encoder_segmentation
+  pretrain_kwargs:
+    encoder:
+      checkpoint_key: encoder
+      model_name: vit_large_rope
+      num_frames: 2
+      patch_size: 16
+  wrapper_kwargs:
+    img_as_video_nframes: 2
+    out_layers:
+    - 23
+head:
+  decoder_channels:
+  - 64
+  - 32
+  dim_feedforward: 128
+  dropout: 0.0
+  hidden_dim: 64
+  mask_dim: 64
+  nheads: 4
+  num_decoder_layers: 2
+  num_feature_levels: 1
+  num_queries: 1
+  patch_size: 16
+  return_aux: true
+  target_size: 224
+  type: maskformer
+  upsample_mode: bilinear
+loss:
+  aux_weight: 0.25
+  bce_weight: 1.0
+  dice_weight: 1.0
+  structure_weight: 0.5
+threshold: 0.5
+optimization:
+  batch_size: 16
+  final_lr: 0.0005
+  final_weight_decay: 0.005
+  lr: 0.001
+  num_epochs: 20
+  warmup: 0.0
+  weight_decay: 0.01
